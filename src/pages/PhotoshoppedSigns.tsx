@@ -83,7 +83,7 @@ const PhotoshoppedSigns = () => (
         name="description"
         content="Learn the 10 most common signs that a photo has been digitally edited or Photoshopped. A practical guide for journalists, researchers, and anyone who wants to verify image authenticity."
       />
-      <link rel="canonical" href="https://imagetruthai.lovable.app/blog/photoshopped-signs" />
+      <link rel="canonical" href="https://imagetruthai.com/blog/photoshopped-signs" />
       <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>
     </Helmet>
 
