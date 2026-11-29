@@ -8,6 +8,13 @@
       "when": 1793502164355,
       "tag": "0000_anonymous_scan_quota",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795918448740,
+      "tag": "0001_harden_contact_submissions_insert_policy",
+      "breakpoints": true
     }
   ]
 }
