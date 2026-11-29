@@ -12,6 +12,7 @@ import HeroSection from "@/components/HeroSection";
 import UploadSection from "@/components/UploadSection";
 import ResultsDisplay, { type AnalysisResult } from "@/components/ResultsDisplay";
 import BatchResultsDisplay, { type BatchItem } from "@/components/BatchResultsDisplay";
+import AnonymousSignInCard from "@/components/AnonymousSignInCard";
 import HowItWorks from "@/components/HowItWorks";
 import WhyFiveModels from "@/components/WhyFiveModels";
 import WhoItsFor from "@/components/WhoItsFor";
@@ -108,16 +109,47 @@ const Index = () => {
   const [streamProgress, setStreamProgress] = useState<{ completed: number; total: number } | null>(null);
   const [partialReady, setPartialReady] = useState(false);
   const [isFinalResult, setIsFinalResult] = useState(false);
+  const [anonymousLimitReached, setAnonymousLimitReached] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { user, refreshSubscription, subscription } = useAuth();
   const { toast } = useToast();
 
-  const saveResultToSession = useCallback((result: AnalysisResult, preview: string) => {
-    try {
-      sessionStorage.setItem("lastAnalysisResult", JSON.stringify({ result, preview, timestamp: Date.now() }));
-    } catch (e) {
-      console.error("Could not save to session:", e);
+  const saveResultToSession = useCallback((result: AnalysisResult, preview: string, file?: File) => {
+    const persist = (storedPreview: string) => {
+      try {
+        sessionStorage.setItem("lastAnalysisResult", JSON.stringify({ result, preview: storedPreview, timestamp: Date.now() }));
+      } catch {
+        try {
+          sessionStorage.setItem("lastAnalysisResult", JSON.stringify({ result, preview: "", timestamp: Date.now() }));
+        } catch (e) {
+          console.error("Could not save to session:", e);
+        }
+      }
+    };
+    if (file && preview.startsWith("blob:")) {
+      const reader = new FileReader();
+      reader.onload = () => persist(typeof reader.result === "string" ? reader.result : preview);
+      reader.onerror = () => persist(preview);
+      reader.readAsDataURL(file);
+      return;
     }
+    persist(preview);
+  }, []);
+
+  useEffect(() => {
+    if (user) setAnonymousLimitReached(false);
+  }, [user]);
+
+  useEffect(() => {
+    if (!anonymousLimitReached) return;
+    const timer = setTimeout(() => {
+      document.getElementById("anonymous-limit-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [anonymousLimitReached]);
+
+  const clearAnonymousLimit = useCallback(() => {
+    setAnonymousLimitReached(false);
   }, []);
 
   useEffect(() => {
@@ -261,7 +293,7 @@ const Index = () => {
         });
         setStreamProgress(null);
         saveToHistory(file, finalResult);
-        saveResultToSession(finalResult, preview);
+        saveResultToSession(finalResult, preview, compressed);
       },
       onError: (error) => {
         toast({ title: "Analysis failed", description: error, variant: "destructive" });
@@ -342,6 +374,7 @@ const Index = () => {
     setBatchResults(null);
     setPartialReady(false);
     setIsFinalResult(false);
+    clearAnonymousLimit();
 
     // Get the session token ONCE upfront, while we know the user's session
     // is active (they're interacting with the upload UI). Passing it down
@@ -423,7 +456,9 @@ const Index = () => {
         }
       }
     } catch (err: any) {
-      if (err?.requiresAuth) {
+      if (!hasUser && err?.code === "anonymous_limit_reached") {
+        setAnonymousLimitReached(true);
+      } else if (err?.requiresAuth) {
         toast({
           title: hasUser ? "Session expired" : "Sign in required",
           description: hasUser
@@ -463,6 +498,7 @@ const Index = () => {
     setBatchResults(null);
     setPartialReady(false);
     setIsFinalResult(false);
+    setAnonymousLimitReached(false);
     scrollToUpload();
   }, [scrollToUpload]);
 
@@ -491,13 +527,29 @@ const Index = () => {
             partialReady={partialReady}
             onKeepWaiting={handleKeepWaiting}
           />
+          {!user && isFinalResult && (
+            <div className="container mx-auto px-4 pb-12">
+              <div className="mx-auto max-w-2xl">
+                <AnonymousSignInCard message="Want to save this result and keep scanning? Create a free account for 3 scans a day." />
+              </div>
+            </div>
+          )}
         </div>
       ) : batchResults ? (
         <div id="results">
           <BatchResultsDisplay items={batchResults} onReset={handleReset} />
         </div>
       ) : (
-        <UploadSection ref={uploadRef} onAnalyze={handleAnalyze} isAnalyzing={isAnalyzing} />
+        <>
+          <UploadSection ref={uploadRef} onAnalyze={handleAnalyze} isAnalyzing={isAnalyzing} />
+          {!user && anonymousLimitReached && (
+            <div id="anonymous-limit-card" className="container mx-auto -mt-14 px-4 pb-16">
+              <div className="mx-auto max-w-3xl">
+                <AnonymousSignInCard message="You've used today's free trial scan. Create a free account to get 3 scans a day and save your history." />
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       <HowItWorks />

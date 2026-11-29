@@ -56,7 +56,9 @@ export async function analyzeImageStream(
     try { parsed = JSON.parse(text); } catch {}
 
     if (typeof parsed?.error === "string" && parsed.error.startsWith("anonymous_")) {
-      throw new Error(parsed.message || "Trial scan unavailable. Please sign up for a free account to continue.");
+      const err = new Error(parsed.message || "Trial scan unavailable. Please sign up for a free account to continue.");
+      (err as any).code = parsed.error;
+      throw err;
     }
 
     if (resp.status === 401 || parsed?.requiresAuth) {
