@@ -19,7 +19,7 @@ const Unsubscribe = () => {
     const validate = async () => {
       try {
         const res = await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/handle-email-unsubscribe?token=${token}`,
+          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/legacy-email-preferences?token=${token}`,
           { headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY } }
         );
         const data = await res.json();
@@ -35,8 +35,8 @@ const Unsubscribe = () => {
     if (!token) return;
     setSubmitting(true);
     try {
-      const { error } = await supabase.functions.invoke("handle-email-unsubscribe", { body: { token } });
-      setStatus(error ? "error" : "success");
+      const { data, error } = await supabase.functions.invoke("legacy-email-preferences", { body: { token } });
+      setStatus(error || !data?.success ? "error" : "success");
     } catch { setStatus("error"); }
     setSubmitting(false);
   };

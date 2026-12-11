@@ -5,3 +5,4 @@
 - [ ] Add secure Visitor Stats to admin — blocked on a Lovable account analytics connection; connection card was cancelled by the user's question.
 - [x] Explain why the published app needs separate permission to read Lovable analytics.
 - [x] Validate event schema and four tracking tests; signed-in real single analysis displayed results and emitted one event.
+- [x] Update email sending, preserve templates and audit outcomes, replace legacy senders, deploy and verify without publishing; six tests and function checks passed, real contact notifications sent, test-address confirmation suppressed.

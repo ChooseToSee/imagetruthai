@@ -1,3 +1,4 @@
+import { listEmailLogs } from 'npm:@lovable.dev/email-js@0.17.0';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -55,13 +56,22 @@ Deno.serve(async (req) => {
     }
 
     if (type === "all" || type === "emails") {
-      const { data: emails, error: eErr } = await adminClient
-        .from("email_send_log")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(500);
-      if (eErr) throw eErr;
-      result.emails = emails;
+      const apiKey = Deno.env.get("LOVABLE_API_KEY");
+      if (!apiKey) throw new Error("Email history is unavailable");
+      const history = await listEmailLogs({ limit: 100 }, { apiKey });
+      result.emails = history.data.map((event, index) => ({
+        id: `${event.message_id || "event"}-${event.timestamp}-${index}`,
+        message_id: event.message_id ?? null,
+        template_name: event.tags?.[0] || "system",
+        recipient_email: event.recipient,
+        status: event.event_type === "rejected" ? "failed"
+          : event.event_type === "unsubscribed" ? "suppressed"
+          : event.event_type === "complaint" ? "complained" : event.event_type,
+        error_message: event.event_type === "sent" ? null : event.status ?? null,
+        metadata: null,
+        created_at: event.timestamp,
+      }));
+      result.emailHistoryStartsAt = history.history_starts_at;
     }
 
     if (type === "all" || type === "feedback") {
@@ -78,7 +88,7 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
+    return new Response(JSON.stringify({ error: err instanceof Error ? err.message : "Failed to load administrator data" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

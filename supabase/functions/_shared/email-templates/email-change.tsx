@@ -16,6 +16,7 @@ import {
 } from 'npm:@react-email/components@0.0.22'
 
 interface EmailChangeEmailProps {
+  oldEmail?: string
   siteName: string
   email: string
   newEmail: string

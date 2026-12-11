@@ -26,6 +26,7 @@ type ContactForm = z.infer<typeof contactSchema>;
 const Contact = () => {
   const [submitted, setSubmitted] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState("");
+  const [confirmationSent, setConfirmationSent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
@@ -37,56 +38,12 @@ const Contact = () => {
   const onSubmit = async (data: ContactForm) => {
     setIsSubmitting(true);
     try {
-      const submissionId = crypto.randomUUID();
-
-      // Save to database
-      const { error: dbError } = await supabase
-        .from("contact_submissions" as any)
-        .insert({
-          id: submissionId,
-          name: data.name,
-          email: data.email,
-          subject: data.subject || "",
-          message: data.message,
-        } as any);
-
-      if (dbError) throw new Error("Failed to save your message. Please try again.");
-
-      // Send confirmation email to the submitter
-      const confirmPromise = supabase.functions.invoke("send-transactional-email", {
-        body: {
-          templateName: "contact-confirmation",
-          recipientEmail: data.email,
-          idempotencyKey: `contact-confirm-${submissionId}`,
-          templateData: { name: data.name, message: data.message },
-        },
+      const { data: response, error } = await supabase.functions.invoke("submit-contact", {
+        body: { ...data, submissionId: crypto.randomUUID() },
       });
+      if (error) throw new Error("Failed to save your message. Please try again or email support@imagetruthai.com.");
 
-      // Send notification emails to all admins
-      const notifyRecipients = [
-        "jethrun@comcast.net",
-        "imagetruthai.test@proton.me",
-        "jason.thrun@colliers.com",
-      ];
-      const notifyPromises = notifyRecipients.map((email) =>
-        supabase.functions.invoke("send-transactional-email", {
-          body: {
-            templateName: "contact-notification",
-            recipientEmail: email,
-            idempotencyKey: `contact-notify-${submissionId}-${email}`,
-            templateData: {
-              name: data.name,
-              email: data.email,
-              subject: data.subject || "No subject",
-              message: data.message,
-            },
-          },
-        })
-      );
-
-      // Fire both emails in parallel — don't block success on email delivery
-      await Promise.allSettled([confirmPromise, ...notifyPromises]);
-
+      setConfirmationSent(response?.emails?.[0]?.sent === true);
       setSubmittedEmail(data.email);
       setSubmitted(true);
       toast({ title: "Message sent!", description: "We'll get back to you within 24 hours." });
@@ -136,7 +93,7 @@ const Contact = () => {
               <h2 className="font-display text-xl font-bold text-foreground mb-2">Message Sent!</h2>
               <p className="text-sm text-muted-foreground mb-1">We'll get back to you within 24 hours.</p>
               <p className="text-xs text-muted-foreground/70 mb-6">
-                A confirmation has been sent to {submittedEmail}
+                {confirmationSent ? `A confirmation has been sent to ${submittedEmail}` : "Your message is saved, but a confirmation email could not be sent."}
               </p>
               <button
                 onClick={() => {

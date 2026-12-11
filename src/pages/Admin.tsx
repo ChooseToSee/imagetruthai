@@ -531,20 +531,16 @@ export default function Admin() {
                   if (!replyContact || !replyMessage.trim()) return;
                   setReplySending(true);
                   try {
-                    const { error } = await supabase.functions.invoke("send-transactional-email", {
+                    const { data, error } = await supabase.functions.invoke("reply-contact", {
                       body: {
-                        templateName: "contact-reply",
-                        recipientEmail: replyContact.email,
-                        idempotencyKey: `contact-reply-${replyContact.id}-${Date.now()}`,
-                        templateData: {
-                          name: replyContact.name,
-                          originalMessage: replyContact.message,
-                          replyMessage: replyMessage.trim(),
-                          subject: replyContact.subject,
-                        },
+                        submissionId: replyContact.id,
+                        replyId: crypto.randomUUID(),
+                        replyMessage: replyMessage.trim(),
                       },
                     });
                     if (error) throw error;
+                    if (!data?.sent) throw new Error(data?.reason === "recipient_suppressed"
+                      ? "This recipient cannot receive emails from us." : "The reply was not sent.");
                     toast({ title: "Reply sent!", description: `Email sent to ${replyContact.email}` });
                     setReplyContact(null);
                     setReplyMessage("");

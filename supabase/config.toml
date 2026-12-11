@@ -5,16 +5,23 @@ project_id = "tzldselzotgmfgmuxpih"
     verify_jwt = false
   [functions.stripe-webhook]
     verify_jwt = false
-  [functions.process-email-queue]
-    verify_jwt = true
-  [functions.send-transactional-email]
-    verify_jwt = true
 
   [functions.preview-transactional-email]
     verify_jwt = false
-  [functions.handle-email-unsubscribe]
-    verify_jwt = false
-  [functions.handle-email-suppression]
-    verify_jwt = false
   [functions.backup-to-drive]
+    verify_jwt = false
+
+  [functions.submit-contact]
+    verify_jwt = false
+
+  [functions.submit-visitor-feedback]
+    verify_jwt = false
+
+  [functions.reply-contact]
+    verify_jwt = false
+
+  [functions.handle-email-events]
+    verify_jwt = false
+
+  [functions.legacy-email-preferences]
     verify_jwt = false

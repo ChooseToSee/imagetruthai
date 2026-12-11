@@ -24,19 +24,10 @@ const FeedbackWidget = () => {
     const id = crypto.randomUUID();
 
     try {
-      const { error: dbError } = await supabase
-        .from("contact_submissions")
-        .insert({ id, name, email, subject, message: trimmed });
-      if (dbError) throw dbError;
-
-      await supabase.functions.invoke("send-transactional-email", {
-        body: {
-          templateName: "contact-notification",
-          recipientEmail: "support@imagetruthai.com",
-          idempotencyKey: `feedback-notify-${id}`,
-          templateData: { name, email, subject, message: trimmed },
-        },
+      const { error } = await supabase.functions.invoke("submit-visitor-feedback", {
+        body: { id, name, email, subject, message: trimmed },
       });
+      if (error) throw error;
 
       toast({ title: "Thanks for your feedback!", description: "We read every submission." });
       setMessage("");
