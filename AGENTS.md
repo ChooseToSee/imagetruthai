@@ -6,3 +6,4 @@
 - Feature-specific email functions validate input and derive fixed templates and recipients server-side; managed email sends own retries/suppression, while retained audit tables are informational only.
 - Email outcome events preserve legacy status/reason strings and deduplicate audit writes by event ID, so webhook retries remain safe without changing send authority.
 - Already-sent unsubscribe links resolve their stored token to a recipient server-side and update managed unsubscribe state; new emails use the hosted preference page.
+- Profile billing and usage writes are service-role-only: grant clients only display-name/avatar updates and safe insert columns, and enforce protected defaults on inserts plus immutable protected fields on updates. Use the effective role setting, never the shared authenticator session or definer identity, to recognize server writes.

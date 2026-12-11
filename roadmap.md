@@ -1,4 +1,6 @@
 # Tasks
+- [x] Confirm and fix the account-plan/scan-counter bypass and protected profile insertion; actual trigger tests passed with temporary records and ordinary/trusted roles, and live column permissions verified.
+- [ ] Review the requested deep security scan when its completion notice arrives; scan is running.
 - [x] Connect signed-out uploads to anonymous server allowance, preserving consent and signed-in behavior; browser verified request and friendly 24-hour-limit message without login redirect; seven tests passed.
 - [x] Add server-only anonymous single-scan access and atomic rolling quotas; verified live success, repeat/IP rejection, batch rejection, private storage, 24-hour expiry, and 150 cap; signed-in tests passed and UI unchanged.
 - [x] Add completed-analysis-shown tracking for real single and batch analyses.
