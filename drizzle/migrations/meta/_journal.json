@@ -22,6 +22,13 @@
       "when": 1797025131667,
       "tag": "0002_protect_profile_billing_and_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797125368820,
+      "tag": "0003_paid_history_and_private_scan_images",
+      "breakpoints": true
     }
   ]
 }

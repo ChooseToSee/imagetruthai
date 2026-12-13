@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { encode as base64Encode } from "https://deno.land/std@0.168.0/encoding/base64.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { corsHeaders as sdkCorsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { detectImageType } from "../_shared/image-type.ts";
 import { anonymousError, enforceAnonymousQuota, hashAnonymousIp, validateAnonymousUpload } from "./anonymous.ts";
 
 const corsHeaders = {
@@ -540,14 +541,15 @@ async function analyzeWithHiveAI(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
-    const ext = mimeType.split("/")[1] || "jpg";
+    const ext = detectImageType(imageBytes)?.ext ?? "jpg";
     ownedPath = `temp/hive-${crypto.randomUUID()}.${ext}`;
     const { error } = await sb.storage
       .from("scan-images")
       .upload(ownedPath, imageBytes, { contentType: mimeType, upsert: true });
     if (error) throw new Error(`Hive temp upload failed: ${error.message}`);
-    const { data: urlData } = sb.storage.from("scan-images").getPublicUrl(ownedPath);
-    publicUrl = urlData.publicUrl;
+    const { data: urlData, error: signErr } = await sb.storage.from("scan-images").createSignedUrl(ownedPath, 300);
+    if (signErr || !urlData?.signedUrl) throw new Error("Hive temp link failed");
+    publicUrl = urlData.signedUrl;
   }
 
   let res: Response;
@@ -906,7 +908,15 @@ serve(async (req) => {
     const HIVE_API_KEY = Deno.env.get("HIVE_API_KEY");
 
     const imageBytes = new Uint8Array(await imageFile.arrayBuffer());
-    const mimeType = imageFile.type || "image/jpeg";
+    // Only genuine JPG, PNG or WEBP bytes are analysed or stored.
+    const detectedType = detectImageType(imageBytes);
+    if (!detectedType) {
+      return new Response(
+        JSON.stringify({ error: "Unsupported file type. Please upload a JPG, PNG or WEBP image." }),
+        { status: 415, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    const mimeType = detectedType.mime;
 
 
     const wantsStream = req.headers.get("x-stream") === "true";
@@ -1059,16 +1069,21 @@ serve(async (req) => {
         const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
         const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
         const sb = createClient(supabaseUrl, supabaseServiceKey);
-        const ext = mimeType.split("/")[1] || "jpg";
+        const ext = detectedType.ext;
         tempImagePath = `temp/${crypto.randomUUID()}.${ext}`;
         console.log("[Winston] Uploading temp image:", tempImagePath);
         const { error: uploadErr } = await sb.storage
           .from("scan-images")
           .upload(tempImagePath, imageBytes, { contentType: mimeType, upsert: true });
         if (!uploadErr) {
-          const { data: urlData } = sb.storage.from("scan-images").getPublicUrl(tempImagePath);
-          tempImageUrl = urlData.publicUrl;
-          console.log("[Winston] Temp URL ready:", tempImageUrl?.slice(0, 80));
+          // Short-lived private link: the image is never publicly reachable.
+          const { data: urlData, error: signErr } = await sb.storage.from("scan-images").createSignedUrl(tempImagePath, 300);
+          if (signErr || !urlData?.signedUrl) {
+            console.error("[Winston] Temp link failed");
+          } else {
+            tempImageUrl = urlData.signedUrl;
+            console.log("[Winston] Temp link ready");
+          }
         } else {
           console.error("[Winston] Temp upload failed:", JSON.stringify(uploadErr));
         }

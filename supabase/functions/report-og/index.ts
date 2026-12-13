@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { scanImagePath } from "../_shared/scan-image.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -92,7 +93,13 @@ Deno.serve(async (req) => {
 
     const verdict = report?.verdict ?? "ai";
     const confidence = report?.confidence ?? 0;
-    const imageUrl = report?.image_url || DEFAULT_OG_IMAGE;
+    // Stored scan images are served through the report-image function, which
+    // re-checks that the report is still public on every request.
+    const imageUrl = !report?.image_url
+      ? DEFAULT_OG_IMAGE
+      : scanImagePath(report.image_url)
+        ? `${Deno.env.get("SUPABASE_URL")}/functions/v1/report-image?token=${encodeURIComponent(token)}`
+        : report.image_url;
     const fileName = report?.file_name || "image";
 
     const isAI = verdict.toLowerCase() === "ai";

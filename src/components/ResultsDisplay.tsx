@@ -225,7 +225,7 @@ const ResultsDisplay = ({ result, imagePreview, isFinalResult = false, onReset, 
         return null;
       }
 
-      // Upload blob image to storage so shared reports have a public URL
+      // Upload blob image to storage so shared reports can show it
       let publicImageUrl: string | null = null;
       if (imagePreview.startsWith("blob:")) {
         try {
@@ -246,11 +246,9 @@ const ResultsDisplay = ({ result, imagePreview, isFinalResult = false, onReset, 
             console.error("[Share] Upload failed:", uploadError);
           } else {
             console.log("[Share] Upload success:", uploadData);
-            const { data: urlData } = supabase.storage
-              .from("scan-images")
-              .getPublicUrl(filePath);
-            publicImageUrl = urlData.publicUrl;
-            console.log("[Share] Public URL:", publicImageUrl);
+            // Images are private: the report keeps the storage path and
+            // shows the image only while the report is public.
+            publicImageUrl = filePath;
           }
         } catch (uploadErr) {
           console.error("[Share] Upload exception:", uploadErr);
@@ -258,7 +256,6 @@ const ResultsDisplay = ({ result, imagePreview, isFinalResult = false, onReset, 
       } else {
         publicImageUrl = imagePreview;
       }
-      console.log("[Share] Final image URL:", publicImageUrl);
 
       const { data, error } = await supabase.from("shared_reports").insert({
         user_id: user.id,

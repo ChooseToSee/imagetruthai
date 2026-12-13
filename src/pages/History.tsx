@@ -23,6 +23,7 @@ import ImageLightbox from "@/components/ImageLightbox";
 import HistoryShareButtons from "@/components/HistoryShareButtons";
 import { useToast } from "@/hooks/use-toast";
 import { exportReportPdf } from "@/lib/pdf-export";
+import { signScanImages } from "@/lib/scan-image";
 import type { AnalysisResult } from "@/components/ResultsDisplay";
 import { computeVerdictState, computeEditVerdictState } from "@/lib/verdict-state";
 
@@ -48,6 +49,8 @@ const History = () => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  // Temporary private links for the saved images, keyed by saved reference.
+  const [imageLinks, setImageLinks] = useState<Record<string, string>>({});
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -58,7 +61,7 @@ const History = () => {
   const selectionMode = selectedIds.size > 0;
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || plan === "free") return;
     const fetchScans = async () => {
       const { data, error } = await supabase
         .from("scan_history")
@@ -69,11 +72,12 @@ const History = () => {
         toast({ title: "Error loading history", description: error.message, variant: "destructive" });
       } else {
         setScans(data || []);
+        setImageLinks(await signScanImages((data || []).map((scan) => scan.image_url)));
       }
       setLoading(false);
     };
     fetchScans();
-  }, [user]);
+  }, [user, plan]);
 
   if (plan === "free") {
     return (
@@ -200,7 +204,7 @@ const History = () => {
         console.warn("[History PDF] Share link generation failed:", err);
       }
 
-      await exportReportPdf(result, scan.image_url || "", shareUrl);
+      await exportReportPdf(result, (scan.image_url && imageLinks[scan.image_url]) || "", shareUrl);
       toast({
         title: "PDF exported successfully",
         description: shareUrl ? "Share link included in report." : undefined,
@@ -326,13 +330,13 @@ const History = () => {
                         aria-label={`Select ${scan.file_name}`}
                         className="shrink-0"
                       />
-                      {scan.image_url ? (
+                      {scan.image_url && imageLinks[scan.image_url] ? (
                         <div
                           className="relative group cursor-zoom-in shrink-0"
-                          onClick={() => setLightboxUrl(scan.image_url)}
+                          onClick={() => setLightboxUrl(imageLinks[scan.image_url!])}
                         >
                           <img
-                            src={scan.image_url}
+                            src={imageLinks[scan.image_url]}
                             alt={scan.file_name}
                             className="h-12 w-12 rounded-md object-cover"
                           />

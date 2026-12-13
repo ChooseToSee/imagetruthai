@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { resolveReturnOrigin } from "../_shared/site-origin.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -86,6 +87,7 @@ serve(async (req) => {
       }
     }
 
+    const returnOrigin = resolveReturnOrigin(req.headers.get("origin"));
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       customer_email: customerId ? undefined : user.email,
@@ -96,8 +98,8 @@ serve(async (req) => {
       subscription_data: {
         trial_period_days: 7,
       },
-      success_url: `${req.headers.get("origin")}/?checkout=success`,
-      cancel_url: `${req.headers.get("origin")}/?checkout=canceled`,
+      success_url: `${returnOrigin}/?checkout=success`,
+      cancel_url: `${returnOrigin}/?checkout=canceled`,
     });
 
     return new Response(JSON.stringify({ url: session.url }), {

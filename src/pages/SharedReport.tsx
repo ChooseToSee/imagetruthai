@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { supabase } from "@/integrations/supabase/client";
+import { sharedReportImageUrl } from "@/lib/scan-image";
 import { Loader2, AlertTriangle, CheckCircle, CheckCircle2, Pencil, ShieldCheck, Info, ArrowRight, Activity, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ImageHeatmap from "@/components/ImageHeatmap";
@@ -53,7 +54,9 @@ const SharedReport = () => {
       if (err || !data) {
         setError("Report not found or is private.");
       } else {
-        setReport(data as unknown as SharedReportData);
+        // The image address is one that stops working once the report is private.
+        const row = data as unknown as SharedReportData;
+        setReport({ ...row, image_url: sharedReportImageUrl(token, row.image_url) });
       }
       setLoading(false);
     })();

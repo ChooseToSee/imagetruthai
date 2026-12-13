@@ -25,3 +25,6 @@ project_id = "tzldselzotgmfgmuxpih"
 
   [functions.legacy-email-preferences]
     verify_jwt = false
+
+  [functions.report-image]
+    verify_jwt = false
