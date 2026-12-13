@@ -8,3 +8,4 @@
 - [x] Explain why the published app needs separate permission to read Lovable analytics.
 - [x] Validate event schema and four tracking tests; signed-in real single analysis displayed results and emitted one event.
 - [x] Update email sending, preserve templates and audit outcomes, replace legacy senders, deploy and verify without publishing; six tests and function checks passed, real contact notifications sent, test-address confirmation suppressed.
+- [x] Fix the 13 selected deep-scan warnings: private scan-image storage with revocable shared-report images, paid-only history reads, server-generated Pro PDFs, allowlisted payment return addresses, byte-checked upload types, no email in subscription logs. Live checks passed; signed-in Pro PDF download and history thumbnails not exercised with a real account. Needs publishing for the live site's pages.

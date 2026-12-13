@@ -47,7 +47,8 @@ const SharedReport = () => {
     (async () => {
       const { data, error: err } = await supabase
         .from("shared_reports")
-        .select("*")
+        // Only the columns visitors are allowed to read; the owner's ID is not.
+        .select("id, verdict, confidence, reasons, tips, model_breakdown, manipulation, image_url, file_name, created_at")
         .eq("share_token", token)
         .eq("is_public", true)
         .single();
