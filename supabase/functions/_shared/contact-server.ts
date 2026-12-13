@@ -10,6 +10,12 @@ export function adminClient() {
   if (!url || !key) throw new Error('Server configuration error')
   return createClient(url, key)
 }
+// Signed-out feedback all arrives under one placeholder address, so the
+// per-address limit must not treat those visitors as a single sender.
+export const SHARED_PLACEHOLDER_EMAIL = 'anonymous@imagetruthai.com'
+export function hasPerAddressLimit(email: string) {
+  return email.trim().toLowerCase() !== SHARED_PLACEHOLDER_EMAIL
+}
 // Use the existing submissions table, not an email queue or new rate-limit table.
 export async function acceptSubmission(client: ReturnType<typeof adminClient>, record: {
   id: string; name: string; email: string; subject: string; message: string;
@@ -18,11 +24,13 @@ export async function acceptSubmission(client: ReturnType<typeof adminClient>, r
     .select('id', { count: 'exact', head: true }).gte('created_at', new Date(Date.now() - 3600000).toISOString())
   if (countError) throw countError
   if ((count ?? 0) >= 100) return 'limited'
-  const { count: recipientCount, error: recipientError } = await client.from('contact_submissions')
-    .select('id', { count: 'exact', head: true }).ilike('email', record.email.replaceAll('%', '\\%').replaceAll('_', '\\_'))
-    .gte('created_at', new Date(Date.now() - 3600000).toISOString())
-  if (recipientError) throw recipientError
-  if ((recipientCount ?? 0) >= 3) return 'limited'
+  if (hasPerAddressLimit(record.email)) {
+    const { count: recipientCount, error: recipientError } = await client.from('contact_submissions')
+      .select('id', { count: 'exact', head: true }).ilike('email', record.email.replaceAll('%', '\\%').replaceAll('_', '\\_'))
+      .gte('created_at', new Date(Date.now() - 3600000).toISOString())
+    if (recipientError) throw recipientError
+    if ((recipientCount ?? 0) >= 3) return 'limited'
+  }
   const { error } = await client.from('contact_submissions').insert(record)
   if (error) throw error
   return 'accepted'
